@@ -278,4 +278,14 @@ For support and questions:
 
 ---
 
-**Built with ❤️ using the MERN stack** 
+**Built with ❤️ using the MERN stack**
+
+## Improvements in this iteration
+- Enforced `JWT_SECRET` presence on server start.
+- Added ObjectId validation middleware on ID routes.
+- Fixed like/unlike logic for posts and comments using safe ObjectId comparisons.
+- Replaced deprecated `remove()` with `deleteOne()`.
+- Added virtual `replies` to `Comment` and ensured virtuals serialize.
+- Added text and field indexes to `Post` for better search and query performance.
+- Sanitized pagination inputs and capped limits.
+- Expanded `.gitignore` to exclude env, logs, and build artifacts. 

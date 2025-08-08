@@ -6,6 +6,10 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 // @route   POST /api/auth/register
 // @desc    Register a new user
 // @access  Public
@@ -25,6 +29,7 @@ router.post('/register', [
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      await delay(200);
       return res.status(400).json({ errors: errors.array() });
     }
 
@@ -36,6 +41,7 @@ router.post('/register', [
     });
 
     if (existingUser) {
+      await delay(200);
       return res.status(400).json({
         message: 'User with this email or username already exists'
       });
@@ -89,6 +95,7 @@ router.post('/login', [
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      await delay(200);
       return res.status(400).json({ errors: errors.array() });
     }
 
@@ -97,12 +104,14 @@ router.post('/login', [
     // Find user by email
     const user = await User.findOne({ email });
     if (!user) {
+      await delay(300);
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
     // Check password
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      await delay(300);
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 

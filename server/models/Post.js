@@ -76,4 +76,9 @@ postSchema.virtual('commentCount', {
 postSchema.set('toJSON', { virtuals: true });
 postSchema.set('toObject', { virtuals: true });
 
+// Helpful indexes
+postSchema.index({ title: 'text', content: 'text' });
+postSchema.index({ tags: 1 });
+postSchema.index({ author: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Post', postSchema); 
