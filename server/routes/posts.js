@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const Post = require('../models/Post');
 const Comment = require('../models/Comment');
 const auth = require('../middleware/auth');
+const validateObjectId = require('../middleware/validateObjectId');
 
 const router = express.Router();
 
@@ -12,7 +13,9 @@ const router = express.Router();
 router.get('/', async (req, res) => {
   try {
     const { page = 1, limit = 10, tag, search } = req.query;
-    const skip = (page - 1) * limit;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50);
+    const skip = (pageNum - 1) * limitNum;
 
     let query = { status: 'published' };
 
@@ -34,18 +37,18 @@ router.get('/', async (req, res) => {
       .populate('commentCount')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limitNum);
 
     const total = await Post.countDocuments(query);
 
     res.json({
       posts,
       pagination: {
-        currentPage: parseInt(page),
-        totalPages: Math.ceil(total / limit),
+        currentPage: pageNum,
+        totalPages: Math.ceil(total / limitNum),
         totalPosts: total,
-        hasNext: page * limit < total,
-        hasPrev: page > 1
+        hasNext: pageNum * limitNum < total,
+        hasPrev: pageNum > 1
       }
     });
   } catch (error) {
@@ -57,7 +60,7 @@ router.get('/', async (req, res) => {
 // @route   GET /api/posts/:id
 // @desc    Get a single post by ID
 // @access  Public
-router.get('/:id', async (req, res) => {
+router.get('/:id', validateObjectId(), async (req, res) => {
   try {
     const post = await Post.findById(req.params.id)
       .populate('author', 'username avatar bio')
@@ -120,7 +123,7 @@ router.post('/', auth, [
 // @route   PUT /api/posts/:id
 // @desc    Update a post
 // @access  Private
-router.put('/:id', auth, [
+router.put('/:id', auth, validateObjectId(), [
   body('title')
     .isLength({ min: 1, max: 200 })
     .withMessage('Title must be between 1 and 200 characters'),
@@ -167,7 +170,7 @@ router.put('/:id', auth, [
 // @route   DELETE /api/posts/:id
 // @desc    Delete a post
 // @access  Private
-router.delete('/:id', auth, async (req, res) => {
+router.delete('/:id', auth, validateObjectId(), async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
 
@@ -183,7 +186,7 @@ router.delete('/:id', auth, async (req, res) => {
     // Delete associated comments
     await Comment.deleteMany({ post: req.params.id });
 
-    await post.remove();
+    await post.deleteOne();
 
     res.json({ message: 'Post deleted successfully' });
   } catch (error) {
@@ -195,7 +198,7 @@ router.delete('/:id', auth, async (req, res) => {
 // @route   POST /api/posts/:id/like
 // @desc    Like/unlike a post
 // @access  Private
-router.post('/:id/like', auth, async (req, res) => {
+router.post('/:id/like', auth, validateObjectId(), async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
 
@@ -203,13 +206,11 @@ router.post('/:id/like', auth, async (req, res) => {
       return res.status(404).json({ message: 'Post not found' });
     }
 
-    const likeIndex = post.likes.indexOf(req.user._id);
+    const hasLiked = post.likes.some(likeUserId => likeUserId.toString() === req.user._id.toString());
 
-    if (likeIndex > -1) {
-      // Unlike
-      post.likes.splice(likeIndex, 1);
+    if (hasLiked) {
+      post.likes.pull(req.user._id);
     } else {
-      // Like
       post.likes.push(req.user._id);
     }
 
@@ -228,21 +229,23 @@ router.post('/:id/like', auth, async (req, res) => {
 router.get('/user/me', auth, async (req, res) => {
   try {
     const { page = 1, limit = 10 } = req.query;
-    const skip = (page - 1) * limit;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50);
+    const skip = (pageNum - 1) * limitNum;
 
     const posts = await Post.find({ author: req.user._id })
       .populate('commentCount')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limitNum);
 
     const total = await Post.countDocuments({ author: req.user._id });
 
     res.json({
       posts,
       pagination: {
-        currentPage: parseInt(page),
-        totalPages: Math.ceil(total / limit),
+        currentPage: pageNum,
+        totalPages: Math.ceil(total / limitNum),
         totalPosts: total
       }
     });

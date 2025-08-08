@@ -5,6 +5,11 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 require('dotenv').config();
 
+if (!process.env.JWT_SECRET) {
+  console.error('Missing JWT_SECRET in environment. Please set JWT_SECRET in your .env file.');
+  process.exit(1);
+}
+
 const authRoutes = require('./routes/auth');
 const postRoutes = require('./routes/posts');
 const commentRoutes = require('./routes/comments');

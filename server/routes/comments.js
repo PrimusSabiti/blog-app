@@ -3,16 +3,19 @@ const { body, validationResult } = require('express-validator');
 const Comment = require('../models/Comment');
 const Post = require('../models/Post');
 const auth = require('../middleware/auth');
+const validateObjectId = require('../middleware/validateObjectId');
 
 const router = express.Router();
 
 // @route   GET /api/comments/post/:postId
 // @desc    Get comments for a specific post
 // @access  Public
-router.get('/post/:postId', async (req, res) => {
+router.get('/post/:postId', validateObjectId('postId'), async (req, res) => {
   try {
     const { page = 1, limit = 20 } = req.query;
-    const skip = (page - 1) * limit;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const skip = (pageNum - 1) * limitNum;
 
     const comments = await Comment.find({ 
       post: req.params.postId,
@@ -28,7 +31,7 @@ router.get('/post/:postId', async (req, res) => {
       })
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limitNum);
 
     const total = await Comment.countDocuments({ 
       post: req.params.postId,
@@ -38,8 +41,8 @@ router.get('/post/:postId', async (req, res) => {
     res.json({
       comments,
       pagination: {
-        currentPage: parseInt(page),
-        totalPages: Math.ceil(total / limit),
+        currentPage: pageNum,
+        totalPages: Math.ceil(total / limitNum),
         totalComments: total
       }
     });
@@ -102,7 +105,7 @@ router.post('/', auth, [
 // @route   PUT /api/comments/:id
 // @desc    Update a comment
 // @access  Private
-router.put('/:id', auth, [
+router.put('/:id', auth, validateObjectId(), [
   body('content')
     .isLength({ min: 1, max: 1000 })
     .withMessage('Comment must be between 1 and 1000 characters')
@@ -140,7 +143,7 @@ router.put('/:id', auth, [
 // @route   DELETE /api/comments/:id
 // @desc    Delete a comment
 // @access  Private
-router.delete('/:id', auth, async (req, res) => {
+router.delete('/:id', auth, validateObjectId(), async (req, res) => {
   try {
     const comment = await Comment.findById(req.params.id);
 
@@ -156,7 +159,7 @@ router.delete('/:id', auth, async (req, res) => {
     // Delete all replies to this comment
     await Comment.deleteMany({ parentComment: req.params.id });
 
-    await comment.remove();
+    await comment.deleteOne();
 
     res.json({ message: 'Comment deleted successfully' });
   } catch (error) {
@@ -168,7 +171,7 @@ router.delete('/:id', auth, async (req, res) => {
 // @route   POST /api/comments/:id/like
 // @desc    Like/unlike a comment
 // @access  Private
-router.post('/:id/like', auth, async (req, res) => {
+router.post('/:id/like', auth, validateObjectId(), async (req, res) => {
   try {
     const comment = await Comment.findById(req.params.id);
 
@@ -176,13 +179,11 @@ router.post('/:id/like', auth, async (req, res) => {
       return res.status(404).json({ message: 'Comment not found' });
     }
 
-    const likeIndex = comment.likes.indexOf(req.user._id);
+    const hasLiked = comment.likes.some(likeUserId => likeUserId.toString() === req.user._id.toString());
 
-    if (likeIndex > -1) {
-      // Unlike
-      comment.likes.splice(likeIndex, 1);
+    if (hasLiked) {
+      comment.likes.pull(req.user._id);
     } else {
-      // Like
       comment.likes.push(req.user._id);
     }
 
@@ -201,21 +202,23 @@ router.post('/:id/like', auth, async (req, res) => {
 router.get('/user/me', auth, async (req, res) => {
   try {
     const { page = 1, limit = 10 } = req.query;
-    const skip = (page - 1) * limit;
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+    const skip = (pageNum - 1) * limitNum;
 
     const comments = await Comment.find({ author: req.user._id })
       .populate('post', 'title')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limitNum);
 
     const total = await Comment.countDocuments({ author: req.user._id });
 
     res.json({
       comments,
       pagination: {
-        currentPage: parseInt(page),
-        totalPages: Math.ceil(total / limit),
+        currentPage: pageNum,
+        totalPages: Math.ceil(total / limitNum),
         totalComments: total
       }
     });

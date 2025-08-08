@@ -38,4 +38,15 @@ const commentSchema = new mongoose.Schema({
 commentSchema.index({ post: 1, createdAt: -1 });
 commentSchema.index({ parentComment: 1 });
 
+// Virtual for replies
+commentSchema.virtual('replies', {
+  ref: 'Comment',
+  localField: '_id',
+  foreignField: 'parentComment'
+});
+
+// Ensure virtuals are serialized
+commentSchema.set('toJSON', { virtuals: true });
+commentSchema.set('toObject', { virtuals: true });
+
 module.exports = mongoose.model('Comment', commentSchema); 
